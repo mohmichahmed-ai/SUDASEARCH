@@ -48,9 +48,9 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [showSuggestions, setShowSuggestions] = useState(false)
 
-  const suggestions = getSuggestions(query, isArabic)
-
   const isArabic = language === 'ar'
+
+  const suggestions = getSuggestions(query, isArabic)
 
   useEffect(() => {
     document.documentElement.lang = language
