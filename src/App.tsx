@@ -5,6 +5,13 @@ type Language = 'ar' | 'en'
 type Theme = 'light' | 'dark'
 type SearchMode = 'ai' | 'traditional'
 type SearchScope = 'global' | 'sudan'
+type SearchResult = {
+  title: string
+  url: string
+  snippet: string
+  source: string
+  date: string
+}
 
 function App() {
   const [language, setLanguage] = useState<Language>(() =>
@@ -17,6 +24,9 @@ function App() {
   const [scope, setScope] = useState<SearchScope>('global')
   const [query, setQuery] = useState('')
   const [message, setMessage] = useState('')
+  const [results, setResults] = useState<SearchResult[]>([])
+  const [searchedQuery, setSearchedQuery] = useState('')
+  const [loading, setLoading] = useState(false)
 
   const isArabic = language === 'ar'
 
@@ -28,17 +38,45 @@ function App() {
     localStorage.setItem('sudasearch-theme', theme)
   }, [language, theme, isArabic])
 
-  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSearch = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!query.trim()) {
+    const searchText = query.trim()
+    if (!searchText) {
       setMessage(isArabic ? 'اكتب عبارة البحث أولاً' : 'Please enter a search query')
       return
     }
-    setMessage(
-      isArabic
-        ? 'واجهة البحث جاهزة. سيتم ربط البحث الذكي والتقليدي بمصادر فعلية في المرحلة القادمة.'
-        : 'The search interface is ready. Live AI and traditional search sources will be connected in the next phase.'
-    )
+
+    setLoading(true)
+    setMessage('')
+    setResults([])
+    setSearchedQuery(searchText)
+
+    try {
+      const response = await fetch('/.netlify/functions/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: searchText, scope }),
+      })
+      const data = await response.json() as {
+        results?: SearchResult[]
+        error?: string
+      }
+
+      if (!response.ok) {
+        throw new Error(data.error || (isArabic ? 'تعذر تنفيذ البحث حالياً' : 'Search could not be completed'))
+      }
+
+      setResults(Array.isArray(data.results) ? data.results : [])
+      if (!data.results?.length) {
+        setMessage(isArabic ? 'لم نعثر على نتائج لهذه العبارة. جرّب كلمات أخرى.' : 'No results found. Try different keywords.')
+      }
+    } catch (error) {
+      setMessage(error instanceof Error
+        ? error.message
+        : (isArabic ? 'حدث خطأ غير متوقع أثناء البحث' : 'An unexpected search error occurred'))
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -75,7 +113,7 @@ function App() {
           <div className="search-panel">
             <div className="scope-switch" role="group" aria-label={isArabic ? 'نطاق البحث' : 'Search scope'}>
               <button type="button" className={scope === 'global' ? 'scope-button active' : 'scope-button'} onClick={() => setScope('global')}>
-                🌐 <span>{isArabic ? 'الكل العالم' : 'Worldwide'}</span>
+                🌐 <span>{isArabic ? 'كل العالم' : 'Worldwide'}</span>
               </button>
               <button type="button" className={scope === 'sudan' ? 'scope-button active' : 'scope-button'} onClick={() => setScope('sudan')}>
                 🇸🇩 <span>{isArabic ? 'السودان' : 'Sudan'}</span>
@@ -89,7 +127,9 @@ function App() {
                 placeholder={isArabic ? 'اكتب سؤالك أو كلمات البحث هنا...' : 'Type your query here...'}
                 aria-label={isArabic ? 'عبارة البحث' : 'Search query'}
               />
-              <button type="submit" className="search-button" aria-label={isArabic ? 'ابحث' : 'Search'}>⌕</button>
+              <button type="submit" className="search-button" aria-label={isArabic ? 'ابحث' : 'Search'} disabled={loading}>
+                {loading ? '…' : '⌕'}
+              </button>
             </form>
           </div>
 
@@ -104,6 +144,37 @@ function App() {
           {message && <p className="search-message" role="status">{message}</p>}
         </div>
       </section>
+
+      {(loading || results.length > 0) && (
+        <section className="results-section" aria-live="polite">
+          <div className="results-heading">
+            <h2>{isArabic ? 'نتائج البحث' : 'Search results'}</h2>
+            {results.length > 0 && <span>{isArabic ? `${results.length} نتيجة` : `${results.length} results`}</span>}
+          </div>
+          {loading && <p className="results-status">{isArabic ? 'جاري البحث في المصادر...' : 'Searching sources...'}</p>}
+          {mode === 'ai' && results.length > 0 && (
+            <p className="ai-notice">
+              {isArabic
+                ? 'هذه مصادر فعلية مرتبطة بسؤالك. تلخيصها وصياغة إجابة بالذكاء الاصطناعي لم يُفعّلا بعد.'
+                : 'These are real sources related to your query. AI synthesis and answer generation are not enabled yet.'}
+            </p>
+          )}
+          {results.map((result, index) => (
+            <article className="result-card" key={result.url}>
+              <div className="result-meta">
+                <span>{result.source || new URL(result.url).hostname}</span>
+                {result.date && <span>{result.date}</span>}
+              </div>
+              <h3><a href={result.url} target="_blank" rel="noopener noreferrer">{result.title}</a></h3>
+              {result.snippet && <p>{result.snippet}</p>}
+              <a className="result-url" href={result.url} target="_blank" rel="noopener noreferrer">{result.url}</a>
+            </article>
+          ))}
+          {searchedQuery && results.length > 0 && (
+            <p className="results-footnote">{isArabic ? 'مصادر البحث لعبارة:' : 'Sources for:'} «{searchedQuery}»</p>
+          )}
+        </section>
+      )}
 
       <section className="features">
         <article className="feature-card"><span className="feature-icon">✨</span><h3>{isArabic ? 'بدعم الذكاء الاصطناعي' : 'AI Powered'}</h3></article>
