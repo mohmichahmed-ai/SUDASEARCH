@@ -159,7 +159,7 @@ function App() {
                 : 'These are real sources related to your query. AI synthesis and answer generation are not enabled yet.'}
             </p>
           )}
-          {results.map((result, index) => (
+          {results.map((result) => (
             <article className="result-card" key={result.url}>
               <div className="result-meta">
                 <span>{result.source || new URL(result.url).hostname}</span>
