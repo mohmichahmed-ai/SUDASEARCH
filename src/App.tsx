@@ -1,10 +1,10 @@
-
 import { useEffect, useState } from 'react'
 import './App.css'
 
 type Language = 'ar' | 'en'
 type Theme = 'light' | 'dark'
 type SearchMode = 'ai' | 'traditional'
+type SearchScope = 'global' | 'sudan'
 
 function App() {
   const [language, setLanguage] = useState<Language>(() =>
@@ -14,6 +14,7 @@ function App() {
     (localStorage.getItem('sudasearch-theme') as Theme) || 'light'
   )
   const [mode, setMode] = useState<SearchMode>('ai')
+  const [scope, setScope] = useState<SearchScope>('global')
   const [query, setQuery] = useState('')
   const [message, setMessage] = useState('')
 
@@ -23,23 +24,20 @@ function App() {
     document.documentElement.lang = language
     document.documentElement.dir = isArabic ? 'rtl' : 'ltr'
     document.documentElement.dataset.theme = theme
-
     localStorage.setItem('sudasearch-language', language)
     localStorage.setItem('sudasearch-theme', theme)
   }, [language, theme, isArabic])
 
   const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-
     if (!query.trim()) {
       setMessage(isArabic ? 'اكتب عبارة البحث أولاً' : 'Please enter a search query')
       return
     }
-
     setMessage(
       isArabic
-        ? 'واجهة البحث جاهزة، وسيتم ربط محرك البحث في المرحلة القادمة.'
-        : 'The search interface is ready. The search engine will be connected in the next phase.'
+        ? 'واجهة البحث جاهزة. سيتم ربط البحث العالمي والذكي بمصادر فعلية في المرحلة القادمة.'
+        : 'The search interface is ready. Live global and AI search sources will be connected in the next phase.'
     )
   }
 
@@ -50,7 +48,6 @@ function App() {
           <span className="brand-icon">⌕</span>
           <span>SUDASEARCH</span>
         </a>
-
         <div className="header-actions">
           <button
             className="control-button"
@@ -60,11 +57,7 @@ function App() {
           >
             {theme === 'light' ? '🌙' : '☀️'}
           </button>
-
-          <button
-            className="language-button"
-            onClick={() => setLanguage(isArabic ? 'en' : 'ar')}
-          >
+          <button className="language-button" onClick={() => setLanguage(isArabic ? 'en' : 'ar')}>
             {isArabic ? 'English' : 'العربية'}
           </button>
         </div>
@@ -74,18 +67,31 @@ function App() {
         <div className="hero-content">
           <div className="hero-mark">🇸🇩</div>
           <h1>{isArabic ? 'سوداسيرش' : 'SUDASEARCH'}</h1>
-
           <h2>
-            {isArabic
-              ? 'ابحث بذكاء... واكتشف السودان'
-              : 'Search smarter... Discover Sudan'}
+            {isArabic ? 'محرك بحث ذكي للسودان والعالم' : 'A Smart Search Engine for Sudan and the World'}
           </h2>
-
           <p>
             {isArabic
-              ? 'محرك بحثك للمعلومات والمصادر'
-              : 'Your search engine for knowledge and sources'}
+              ? 'ابحث في المحتوى السوداني والعربي والعالمي من مكان واحد'
+              : 'Explore Sudanese, Arabic and global content in one place'}
           </p>
+
+          <div className="scope-switch" role="group" aria-label={isArabic ? 'نطاق البحث' : 'Search scope'}>
+            <button
+              type="button"
+              className={scope === 'global' ? 'scope-button active' : 'scope-button'}
+              onClick={() => setScope('global')}
+            >
+              🌍 {isArabic ? 'العالم' : 'Worldwide'}
+            </button>
+            <button
+              type="button"
+              className={scope === 'sudan' ? 'scope-button active' : 'scope-button'}
+              onClick={() => setScope('sudan')}
+            >
+              🇸🇩 {isArabic ? 'السودان' : 'Sudan'}
+            </button>
+          </div>
 
           <form className="search-form" onSubmit={handleSearch}>
             <input
@@ -95,9 +101,7 @@ function App() {
                 setQuery(event.target.value)
                 setMessage('')
               }}
-              placeholder={
-                isArabic ? 'اكتب ما تريد البحث عنه...' : 'What are you looking for?'
-              }
+              placeholder={isArabic ? 'اكتب ما تريد البحث عنه...' : 'What are you looking for?'}
               aria-label={isArabic ? 'عبارة البحث' : 'Search query'}
             />
             <button type="submit" className="search-button">
@@ -113,7 +117,6 @@ function App() {
             >
               ✨ {isArabic ? 'البحث الذكي' : 'AI Search'}
             </button>
-
             <button
               className={mode === 'traditional' ? 'mode-button active' : 'mode-button'}
               onClick={() => setMode('traditional')}
@@ -123,13 +126,11 @@ function App() {
             </button>
           </div>
 
-          {message && <p className="search-message">{message}</p>}
-
+          {message && <p className="search-message" role="status">{message}</p>}
           <p className="search-caption">
-            🇸🇩{' '}
-            {isArabic
-              ? 'ابدأ البحث في المحتوى السوداني والعربي والعالمي'
-              : 'Explore Sudanese, Arabic and global content'}
+            {scope === 'global'
+              ? (isArabic ? '🌍 بحث مفتوح للسودان والعالم' : '🌍 Search across Sudan and the world')
+              : (isArabic ? '🇸🇩 تركيز على المحتوى السوداني' : '🇸🇩 Focus on Sudanese content')}
           </p>
         </div>
       </section>
@@ -138,26 +139,34 @@ function App() {
         <article className="feature-card">
           <span className="feature-icon">📚</span>
           <h3>{isArabic ? 'مصادر موثوقة' : 'Trusted Sources'}</h3>
-          <p>
-            {isArabic
-              ? 'معلومات دقيقة وروابط للمصادر الأصلية'
-              : 'Accurate information and original source links'}
-          </p>
+          <p>{isArabic ? 'معلومات دقيقة وروابط للمصادر الأصلية' : 'Accurate information and original source links'}</p>
         </article>
-
+        <article className="feature-card">
+          <span className="feature-icon">🌍</span>
+          <h3>{isArabic ? 'بحث عالمي' : 'Worldwide Search'}</h3>
+          <p>{isArabic ? 'اكتشف محتوى من السودان والعالم' : 'Discover content from Sudan and around the world'}</p>
+        </article>
         <article className="feature-card">
           <span className="feature-icon">⚡</span>
-          <h3>{isArabic ? 'بحث أسرع' : 'Faster Search'}</h3>
-          <p>
-            {isArabic
-              ? 'نتائج مفيدة وتجربة بحث سهلة'
-              : 'Useful results and a simple search experience'}
-          </p>
+          <h3>{isArabic ? 'تجربة سهلة' : 'Simple Experience'}</h3>
+          <p>{isArabic ? 'واجهة واضحة بالعربية والإنجليزية' : 'A clear Arabic and English interface'}</p>
         </article>
       </section>
 
       <footer className="footer">
-        {isArabic ? 'سوداسيرش — معاً نحو معرفة أوسع ❤️' : 'SUDASEARCH — Together towards broader knowledge ❤️'}
+        <div className="footer-ad">
+          <strong>{isArabic ? 'للإعلان على سوداسيرش' : 'Advertise on SUDASEARCH'}</strong>
+          <span>
+            {isArabic ? 'تواصل مع المطور عبر واتساب:' : 'Contact the developer on WhatsApp:'}
+          </span>
+          <a href="https://wa.me/249969557788" target="_blank" rel="noopener noreferrer">
+            {isArabic ? '249969557788' : '+249 96 955 7788'}
+          </a>
+        </div>
+        <div className="footer-rights">
+          © {isArabic ? 'جميع الحقوق محفوظة' : 'All Rights Reserved'} 2026–2027
+        </div>
+        <div className="footer-brand">SUDASEARCH — سوداسيرش</div>
       </footer>
     </main>
   )
