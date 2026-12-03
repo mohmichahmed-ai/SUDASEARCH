@@ -1,8 +1,8 @@
 # SUDASEARCH – سوداسيرش 🇸🇩
 
-**محرك بحث ذكي يبدأ من السودان، ويصل إلى العالم.**
+**محرك بحث ذكي للسودان والعالم، بالعربية والإنجليزية.**
 
-SUDASEARCH is an independent search engine project focused initially on Sudanese content, with plans to expand to Arabic and global content.
+SUDASEARCH is an independent search engine project designed to help users discover Sudanese, Arabic, and worldwide content.
 
 ## 🎯 Vision | الرؤية
 
@@ -50,7 +50,7 @@ The current version includes:
 - Light and dark themes.
 - Initial search interface with AI and Traditional modes.
 
-**Important:** Search functionality is currently a frontend prototype. Backend services, AI responses, and live search results have not yet been connected.
+**Important:** Search functionality is currently a frontend prototype. The worldwide/Sudan scope selector is a user-interface choice only; backend services, AI responses, and live search results have not yet been connected.
 
 ## 🗺️ Roadmap | خطة التطوير
 
@@ -80,7 +80,7 @@ Free plans and services will be preferred during initial development. No paid se
 
 ## 📌 Project Goals
 
-SUDASEARCH aims to make Sudanese information easier to discover and help users access useful Arabic and English content through a simple, reliable search experience.
+SUDASEARCH aims to make information from Sudan and around the world easier to discover through a simple Arabic and English search experience.
 
 ---
 
