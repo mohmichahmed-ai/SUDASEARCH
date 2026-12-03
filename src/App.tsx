@@ -13,6 +13,25 @@ type SearchResult = {
   date: string
 }
 
+
+const ARABIC_SUGGESTIONS = [
+  'السودان اليوم', 'أخبار السودان', 'الخرطوم اليوم', 'اقتصاد السودان',
+  'الرياضة في السودان', 'الطقس في السودان', 'التعليم في السودان',
+  'الذكاء الاصطناعي', 'الصحة في السودان', 'السياحة في السودان',
+]
+const ENGLISH_SUGGESTIONS = [
+  'Artificial intelligence', 'Artificial intelligence news', 'Latest technology news',
+  'World news today', 'Sudan news today', 'Climate change', 'Space exploration',
+  'Global economy', 'Education technology', 'Renewable energy',
+]
+
+function getSuggestions(value: string, isArabic: boolean) {
+  const normalized = value.trim().toLocaleLowerCase()
+  if (normalized.length < 2) return []
+  const source = isArabic ? ARABIC_SUGGESTIONS : ENGLISH_SUGGESTIONS
+  return source.filter((item) => item.toLocaleLowerCase().startsWith(normalized)).slice(0, 5)
+}
+
 function App() {
   const [language, setLanguage] = useState<Language>(() =>
     (localStorage.getItem('sudasearch-language') as Language) || 'ar'
@@ -27,6 +46,9 @@ function App() {
   const [results, setResults] = useState<SearchResult[]>([])
   const [searchedQuery, setSearchedQuery] = useState('')
   const [loading, setLoading] = useState(false)
+  const [showSuggestions, setShowSuggestions] = useState(false)
+
+  const suggestions = getSuggestions(query, isArabic)
 
   const isArabic = language === 'ar'
 
@@ -47,6 +69,7 @@ function App() {
     }
 
     setLoading(true)
+    setShowSuggestions(false)
     setMessage('')
     setResults([])
     setSearchedQuery(searchText)
@@ -123,13 +146,35 @@ function App() {
               <input
                 type="search"
                 value={query}
-                onChange={(event) => { setQuery(event.target.value); setMessage('') }}
+                onChange={(event) => { setQuery(event.target.value); setMessage(''); setShowSuggestions(true) }}
+                onFocus={() => setShowSuggestions(true)}
+                onBlur={() => setShowSuggestions(false)}
                 placeholder={isArabic ? 'اكتب سؤالك أو كلمات البحث هنا...' : 'Type your query here...'}
                 aria-label={isArabic ? 'عبارة البحث' : 'Search query'}
+                autoComplete="off"
+                aria-autocomplete="list"
+                aria-expanded={showSuggestions && suggestions.length > 0}
               />
               <button type="submit" className="search-button" aria-label={isArabic ? 'ابحث' : 'Search'} disabled={loading}>
                 {loading ? '…' : '⌕'}
               </button>
+              {showSuggestions && suggestions.length > 0 && (
+                <div className="suggestions-list" role="listbox" aria-label={isArabic ? 'اقتراحات البحث' : 'Search suggestions'}>
+                  {suggestions.map((suggestion) => (
+                    <button
+                      type="button"
+                      className="suggestion-item"
+                      role="option"
+                      aria-selected="false"
+                      key={suggestion}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => { setQuery(suggestion); setShowSuggestions(false) }}
+                    >
+                      <span aria-hidden="true">⌕</span>{suggestion}
+                    </button>
+                  ))}
+                </div>
+              )}
             </form>
           </div>
 
