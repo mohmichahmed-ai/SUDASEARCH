@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 900" role="img" aria-label="منظر تخيلي لنهر النيل في السودان وقت الغروب">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#7da8d9"/><stop offset=".48" stop-color="#f6bd91"/><stop offset="1" stop-color="#f8d5a3"/></linearGradient>
+ <linearGradient id="river" x2="0" y2="1"><stop stop-color="#397e9a"/><stop offset="1" stop-color="#123e5d"/></linearGradient>
+ <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff5c8"/><stop offset="1" stop-color="#ffb65e"/></linearGradient>
+ <linearGradient id="haze" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="1800" height="900" fill="url(#sky)"/>
+<circle cx="280" cy="430" r="125" fill="url(#sun)" opacity=".95"/>
+<path d="M0 440 Q230 390 420 440 T850 425 T1320 440 T1800 410 V590 H0Z" fill="#e8a879" opacity=".55"/>
+<path d="M0 520 Q240 490 470 520 T900 510 T1350 520 T1800 500 V650 H0Z" fill="#7c806e" opacity=".55"/>
+<path d="M0 585 Q280 540 560 590 T1120 575 T1800 570 V900 H0Z" fill="url(#river)"/>
+<path d="M0 635 Q260 615 480 650 T900 640 T1380 645 T1800 625" fill="none" stroke="#c2d8d7" stroke-width="9" opacity=".55"/>
+<path d="M0 720 Q300 690 560 725 T1120 715 T1800 700" fill="none" stroke="#9bc6cf" stroke-width="5" opacity=".35"/>
+<g fill="#234b3d"><path d="M0 565 Q140 500 290 550 L330 590 H0Z"/><path d="M1150 560 Q1350 485 1510 550 L1560 595 H1120Z"/><path d="M1500 545 Q1650 490 1800 535 V610 H1500Z"/></g>
+<g fill="#315b42"><path d="M80 555 Q65 490 88 430 Q110 480 105 555Z"/><path d="M95 475 Q30 420 40 395 Q95 410 108 468 Q110 400 150 385 Q148 450 108 482 Q165 438 190 455 Q165 500 108 500Z"/>
+<path d="M1610 570 Q1590 490 1618 420 Q1640 490 1630 570Z"/><path d="M1620 475 Q1550 420 1560 390 Q1615 405 1630 465 Q1635 400 1675 385 Q1670 450 1632 480 Q1690 440 1715 460 Q1685 505 1630 500Z"/></g>
+<g fill="#f0d1a5" opacity=".9"><path d="M1240 470 L1285 365 L1330 470Z"/><path d="M1310 475 L1360 335 L1410 475Z"/><path d="M1390 470 L1435 380 L1480 470Z"/></g>
+<g fill="#243c50"><path d="M1285 470 V365 H1330 V470Z"/><path d="M1360 475 V335 H1410 V475Z"/><path d="M1435 470 V380 H1480 V470Z"/></g>
+<g fill="#d8e5e6" opacity=".7"><path d="M1294 390 H1322 V400 H1294Z M1294 420 H1322 V430 H1294Z M1370 365 H1400 V376 H1370Z M1370 400 H1400 V411 H1370Z M1444 405 H1472 V415 H1444Z"/></g>
+<g transform="translate(420 585)"><path d="M-170 0 Q0 34 175 0 L140 38 Q0 62 -140 38Z" fill="#302e2a"/><path d="M0 -8 V-190 L-95 -12Z" fill="#f5e6c7"/><path d="M8 -8 V-160 L112 -8Z" fill="#fff7e9"/><path d="M0 -195 V5" stroke="#3c332a" stroke-width="8"/><path d="M-145 12 Q0 34 150 12" fill="none" stroke="#b98b59" stroke-width="5"/></g>
+<g fill="#183a36"><path d="M0 800 Q200 760 420 810 T900 800 T1400 790 T1800 810 V900 H0Z"/><path d="M0 850 Q260 810 520 850 T1050 845 T1600 835 T1800 850 V900 H0Z"/></g>
+<g fill="#d9c29c" opacity=".55"><path d="M0 650 Q200 640 380 660 L420 670 Q200 680 0 670Z"/><path d="M1000 690 Q1250 670 1500 690 L1600 700 Q1300 710 1000 700Z"/></g>
+</svg>
