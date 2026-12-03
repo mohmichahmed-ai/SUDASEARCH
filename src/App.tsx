@@ -36,8 +36,8 @@ function App() {
     }
     setMessage(
       isArabic
-        ? 'واجهة البحث جاهزة. سيتم ربط البحث العالمي والذكي بمصادر فعلية في المرحلة القادمة.'
-        : 'The search interface is ready. Live global and AI search sources will be connected in the next phase.'
+        ? 'واجهة البحث جاهزة. سيتم ربط البحث الذكي والتقليدي بمصادر فعلية في المرحلة القادمة.'
+        : 'The search interface is ready. Live AI and traditional search sources will be connected in the next phase.'
     )
   }
 
@@ -45,10 +45,17 @@ function App() {
     <main className="app">
       <header className="topbar">
         <a className="brand" href="/" aria-label="SUDASEARCH">
-          <span className="brand-icon">⌕</span>
-          <span>SUDASEARCH</span>
+          <span className="brand-emblem" aria-hidden="true"><span>🇸🇩</span></span>
+          <span className="brand-name"><strong>SUDA<span>SEARCH</span></strong><b>سوداسيرش</b></span>
         </a>
+        <div className="brand-tagline">
+          <strong>{isArabic ? 'ابحث بذكاء .. اكتشف أكثر' : 'Search Smarter .. Discover More'}</strong>
+          <span>{isArabic ? 'Search Smarter .. Discover More' : 'ابحث بذكاء .. اكتشف أكثر'}</span>
+        </div>
         <div className="header-actions">
+          <button className="language-button" onClick={() => setLanguage(isArabic ? 'en' : 'ar')}>
+            {isArabic ? '🌐 العربية · English' : '🌐 English · العربية'}
+          </button>
           <button
             className="control-button"
             onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
@@ -57,116 +64,62 @@ function App() {
           >
             {theme === 'light' ? '🌙' : '☀️'}
           </button>
-          <button className="language-button" onClick={() => setLanguage(isArabic ? 'en' : 'ar')}>
-            {isArabic ? 'English' : 'العربية'}
-          </button>
         </div>
       </header>
 
       <section className="hero">
         <div className="hero-content">
-          <div className="hero-mark">🇸🇩</div>
-          <h1>{isArabic ? 'سوداسيرش' : 'SUDASEARCH'}</h1>
-          <h2>
-            {isArabic ? 'محرك بحث ذكي للسودان والعالم' : 'A Smart Search Engine for Sudan and the World'}
-          </h2>
-          <p>
-            {isArabic
-              ? 'ابحث في المحتوى السوداني والعربي والعالمي من مكان واحد'
-              : 'Explore Sudanese, Arabic and global content in one place'}
-          </p>
+          <h1>{isArabic ? 'محرك بحث ذكي .. للسودان والعالم' : 'A Smart Search Engine .. for Sudan and the World'}</h1>
+          <h2>{isArabic ? 'A Smart Search Engine ... for Sudan and the World' : 'Search Sudanese, Arabic and global content'}</h2>
 
-          <div className="scope-switch" role="group" aria-label={isArabic ? 'نطاق البحث' : 'Search scope'}>
-            <button
-              type="button"
-              className={scope === 'global' ? 'scope-button active' : 'scope-button'}
-              onClick={() => setScope('global')}
-            >
-              🌍 {isArabic ? 'العالم' : 'Worldwide'}
-            </button>
-            <button
-              type="button"
-              className={scope === 'sudan' ? 'scope-button active' : 'scope-button'}
-              onClick={() => setScope('sudan')}
-            >
-              🇸🇩 {isArabic ? 'السودان' : 'Sudan'}
-            </button>
+          <div className="search-panel">
+            <div className="scope-switch" role="group" aria-label={isArabic ? 'نطاق البحث' : 'Search scope'}>
+              <button type="button" className={scope === 'global' ? 'scope-button active' : 'scope-button'} onClick={() => setScope('global')}>
+                🌐 <span>{isArabic ? 'الكل العالم' : 'Worldwide'}</span>
+              </button>
+              <button type="button" className={scope === 'sudan' ? 'scope-button active' : 'scope-button'} onClick={() => setScope('sudan')}>
+                🇸🇩 <span>{isArabic ? 'السودان' : 'Sudan'}</span>
+              </button>
+            </div>
+            <form className="search-form" onSubmit={handleSearch}>
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => { setQuery(event.target.value); setMessage('') }}
+                placeholder={isArabic ? 'اكتب سؤالك أو كلمات البحث هنا...' : 'Type your query here...'}
+                aria-label={isArabic ? 'عبارة البحث' : 'Search query'}
+              />
+              <button type="submit" className="search-button" aria-label={isArabic ? 'ابحث' : 'Search'}>⌕</button>
+            </form>
           </div>
 
-          <form className="search-form" onSubmit={handleSearch}>
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
-                setMessage('')
-              }}
-              placeholder={isArabic ? 'اكتب ما تريد البحث عنه...' : 'What are you looking for?'}
-              aria-label={isArabic ? 'عبارة البحث' : 'Search query'}
-            />
-            <button type="submit" className="search-button">
-              {isArabic ? 'ابحث' : 'Search'}
-            </button>
-          </form>
-
           <div className="search-modes">
-            <button
-              className={mode === 'ai' ? 'mode-button active' : 'mode-button'}
-              onClick={() => setMode('ai')}
-              type="button"
-            >
+            <button className={mode === 'ai' ? 'mode-button active' : 'mode-button'} onClick={() => setMode('ai')} type="button">
               ✨ {isArabic ? 'البحث الذكي' : 'AI Search'}
             </button>
-            <button
-              className={mode === 'traditional' ? 'mode-button active' : 'mode-button'}
-              onClick={() => setMode('traditional')}
-              type="button"
-            >
+            <button className={mode === 'traditional' ? 'mode-button active' : 'mode-button'} onClick={() => setMode('traditional')} type="button">
               ☷ {isArabic ? 'البحث التقليدي' : 'Traditional Search'}
             </button>
           </div>
-
           {message && <p className="search-message" role="status">{message}</p>}
-          <p className="search-caption">
-            {scope === 'global'
-              ? (isArabic ? '🌍 بحث مفتوح للسودان والعالم' : '🌍 Search across Sudan and the world')
-              : (isArabic ? '🇸🇩 تركيز على المحتوى السوداني' : '🇸🇩 Focus on Sudanese content')}
-          </p>
         </div>
       </section>
 
       <section className="features">
-        <article className="feature-card">
-          <span className="feature-icon">📚</span>
-          <h3>{isArabic ? 'مصادر موثوقة' : 'Trusted Sources'}</h3>
-          <p>{isArabic ? 'معلومات دقيقة وروابط للمصادر الأصلية' : 'Accurate information and original source links'}</p>
-        </article>
-        <article className="feature-card">
-          <span className="feature-icon">🌍</span>
-          <h3>{isArabic ? 'بحث عالمي' : 'Worldwide Search'}</h3>
-          <p>{isArabic ? 'اكتشف محتوى من السودان والعالم' : 'Discover content from Sudan and around the world'}</p>
-        </article>
-        <article className="feature-card">
-          <span className="feature-icon">⚡</span>
-          <h3>{isArabic ? 'تجربة سهلة' : 'Simple Experience'}</h3>
-          <p>{isArabic ? 'واجهة واضحة بالعربية والإنجليزية' : 'A clear Arabic and English interface'}</p>
-        </article>
+        <article className="feature-card"><span className="feature-icon">✨</span><h3>{isArabic ? 'بدعم الذكاء الاصطناعي' : 'AI Powered'}</h3></article>
+        <article className="feature-card"><span className="feature-icon">🌐</span><h3>{isArabic ? 'يغطي السودان والعالم' : 'Sudan & Worldwide'}</h3></article>
+        <article className="feature-card"><span className="feature-icon">🛡️</span><h3>{isArabic ? 'نتائج موثوقة ومصادر واضحة' : 'Trusted Results & Clear Sources'}</h3></article>
+        <article className="feature-card"><span className="feature-icon">⚡</span><h3>{isArabic ? 'بحث سريع وفعال' : 'Fast & Effective Search'}</h3></article>
       </section>
 
       <footer className="footer">
         <div className="footer-ad">
-          <strong>{isArabic ? 'للإعلان على سوداسيرش' : 'Advertise on SUDASEARCH'}</strong>
-          <span>
-            {isArabic ? 'تواصل مع المطور عبر واتساب:' : 'Contact the developer on WhatsApp:'}
-          </span>
-          <a href="https://wa.me/249969557788" target="_blank" rel="noopener noreferrer">
-            {isArabic ? '249969557788' : '+249 96 955 7788'}
-          </a>
+          <span className="whatsapp-icon">◉</span>
+          <div><strong>{isArabic ? 'للإعلان على سوداسيرش، تواصل مع المطور عبر واتساب' : 'For advertising on SUDASEARCH, contact the developer on WhatsApp'}</strong><span>{isArabic ? 'تواصل معنا مباشرة' : 'Contact us directly'}</span></div>
+          <a href="https://wa.me/249969557788" target="_blank" rel="noopener noreferrer">+249 96 955 7788</a>
         </div>
-        <div className="footer-rights">
-          © {isArabic ? 'جميع الحقوق محفوظة' : 'All Rights Reserved'} 2026–2027
-        </div>
-        <div className="footer-brand">SUDASEARCH — سوداسيرش</div>
+        <div className="footer-rights">© {isArabic ? 'جميع الحقوق محفوظة' : 'All Rights Reserved'} 2026–2027</div>
+        <div className="footer-brand"><strong>🇸🇩 SUDA<span>SEARCH</span></strong><b>سوداسيرش</b></div>
       </footer>
     </main>
   )
