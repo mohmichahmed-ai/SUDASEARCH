@@ -96,3 +96,21 @@ button:active { transform:scale(.97); }
  .result-card h3 { font-size:17px; }
  .result-card { padding:15px 0; }
 }
+
+
+/* Local autocomplete suggestions: these never call the search API. */
+.search-panel { position:relative;z-index:5; }
+.search-form { position:relative; }
+.suggestions-list {
+  position:absolute;top:calc(100% + 10px);inset-inline:0;z-index:20;
+  display:flex;flex-direction:column;gap:2px;padding:8px;
+  background:var(--surface);border:1px solid var(--border);border-radius:18px;
+  box-shadow:0 12px 30px #001b3d30;text-align:start;backdrop-filter:blur(14px);
+}
+.suggestion-item {
+  display:flex;align-items:center;gap:12px;width:100%;padding:11px 13px;
+  border:0;border-radius:11px;background:transparent;color:var(--text);
+  text-align:start;font:inherit;cursor:pointer;
+}
+.suggestion-item span { color:var(--muted);font-size:20px; }
+.suggestion-item:hover,.suggestion-item:focus-visible { background:rgba(8,101,217,.12);outline:none; }
