@@ -79,7 +79,7 @@ export default async (req: Request) => {
 
     const results = (data.organic_results || [])
       .filter((item) => typeof item.title === 'string' && typeof item.link === 'string' && /^https?:\/\//i.test(item.link))
-      .slice(0, 8)
+      .slice(0, 10)
       .map((item) => ({
         title: item.title,
         url: item.link,
