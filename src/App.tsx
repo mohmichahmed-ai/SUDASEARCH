@@ -30,7 +30,7 @@ function getSuggestions(value: string) {
   const normalized = value.trim().toLocaleLowerCase()
   if (normalized.length < 2) return []
   // Detect the language from what the user is typing, not the interface language.
-  const isArabicQuery = /[\\u0600-\\u06FF]/.test(normalized)
+  const isArabicQuery = /[\u0600-\u06FF]/.test(normalized)
   const source = isArabicQuery ? ARABIC_SUGGESTIONS : ENGLISH_SUGGESTIONS
   return source.filter((item) => item.toLocaleLowerCase().startsWith(normalized)).slice(0, 5)
 }
