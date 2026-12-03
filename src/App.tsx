@@ -23,12 +23,15 @@ const ENGLISH_SUGGESTIONS = [
   'Artificial intelligence', 'Artificial intelligence news', 'Latest technology news',
   'World news today', 'Sudan news today', 'Climate change', 'Space exploration',
   'Global economy', 'Education technology', 'Renewable energy',
+  'US news today', 'USA news', 'US economy', 'US politics',
 ]
 
-function getSuggestions(value: string, isArabic: boolean) {
+function getSuggestions(value: string) {
   const normalized = value.trim().toLocaleLowerCase()
   if (normalized.length < 2) return []
-  const source = isArabic ? ARABIC_SUGGESTIONS : ENGLISH_SUGGESTIONS
+  // Detect the language from what the user is typing, not the interface language.
+  const isArabicQuery = /[\\u0600-\\u06FF]/.test(normalized)
+  const source = isArabicQuery ? ARABIC_SUGGESTIONS : ENGLISH_SUGGESTIONS
   return source.filter((item) => item.toLocaleLowerCase().startsWith(normalized)).slice(0, 5)
 }
 
@@ -50,7 +53,7 @@ function App() {
 
   const isArabic = language === 'ar'
 
-  const suggestions = getSuggestions(query, isArabic)
+  const suggestions = getSuggestions(query)
 
   useEffect(() => {
     document.documentElement.lang = language
