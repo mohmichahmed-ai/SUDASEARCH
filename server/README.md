@@ -7,7 +7,7 @@ This folder contains the server-side Tavily integration. It is intentionally sep
 Create a **Web Service** from this same GitHub repository:
 
 - Name: `sudasearch-api`
-- Branch: `main` after this branch is merged
+- Branch: `feature/tavily-backend` for the isolated test deployment (do not merge into `main` yet)
 - Root Directory: `server`
 - Runtime: `Node`
 - Build Command: `npm install`
