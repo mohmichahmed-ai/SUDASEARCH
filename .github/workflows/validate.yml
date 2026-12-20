@@ -29,7 +29,16 @@ jobs:
         with:
           node-version: 24
       - run: node --check index.js
-      - run: npm start
-        env:
-          PORT: 8787
-        timeout-minutes: 1
+      - name: Smoke test health endpoint
+        run: |
+          PORT=8787 node index.js &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 10); do
+            if curl --fail --silent http://127.0.0.1:8787/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Health endpoint did not respond"
+          exit 1
