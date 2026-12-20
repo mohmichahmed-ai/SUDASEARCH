@@ -1,0 +1,154 @@
+import http from 'node:http'
+
+const PORT = Number(process.env.PORT || 8787)
+const API_KEY = process.env.TAVILY_API_KEY
+const FRONTEND_ORIGINS = new Set(
+  (process.env.ALLOWED_ORIGINS || 'https://sudasearch.onrender.com,http://localhost:5173,http://127.0.0.1:5173')
+    .split(',')
+    .map((value) => value.trim().replace(/\/$/, ''))
+    .filter(Boolean),
+)
+const rateBuckets = new Map()
+const MAX_REQUESTS_PER_MINUTE = 20
+const MAX_QUERY_LENGTH = 400
+
+function sendJson(response, status, data, origin) {
+  response.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...(origin ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {}),
+  })
+  response.end(JSON.stringify(data))
+}
+
+function getClientAddress(request) {
+  // Render supplies the connecting client address in this header.
+  return request.headers['x-forwarded-for']?.split(',')[0]?.trim() || 'unknown'
+}
+
+function isRateLimited(address) {
+  const now = Date.now()
+  const bucket = rateBuckets.get(address)
+  if (!bucket || now - bucket.startedAt >= 60_000) {
+    rateBuckets.set(address, { startedAt: now, count: 1 })
+    return false
+  }
+  bucket.count += 1
+  return bucket.count > MAX_REQUESTS_PER_MINUTE
+}
+
+async function readJson(request) {
+  let body = ''
+  for await (const chunk of request) {
+    body += chunk
+    if (body.length > 10_000) throw new Error('Request body too large')
+  }
+  return JSON.parse(body || '{}')
+}
+
+const server = http.createServer(async (request, response) => {
+  const origin = request.headers.origin
+  const normalizedOrigin = origin?.replace(/\/$/, '')
+
+  if (origin && !FRONTEND_ORIGINS.has(normalizedOrigin)) {
+    return sendJson(response, 403, { error: 'Origin not allowed' })
+  }
+
+  if (request.method === 'OPTIONS') {
+    response.writeHead(204, {
+      'Access-Control-Allow-Origin': origin || '*',
+      'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Max-Age': '86400',
+      Vary: 'Origin',
+    })
+    return response.end()
+  }
+
+  if (request.method === 'GET' && request.url === '/health') {
+    return sendJson(response, 200, { status: 'ok', service: 'sudasearch-api' }, origin)
+  }
+
+  if (request.method !== 'POST' || request.url !== '/api/search') {
+    return sendJson(response, 404, { error: 'Not found' }, origin)
+  }
+
+  if (!API_KEY) {
+    return sendJson(response, 503, { error: 'Search service is not configured yet' }, origin)
+  }
+
+  if (isRateLimited(getClientAddress(request))) {
+    return sendJson(response, 429, { error: 'Too many searches. Please wait a minute and try again.' }, origin)
+  }
+
+  let payload
+  try {
+    payload = await readJson(request)
+  } catch {
+    return sendJson(response, 400, { error: 'Invalid request body' }, origin)
+  }
+
+  const query = typeof payload.query === 'string' ? payload.query.trim() : ''
+  const scope = payload.scope === 'sudan' ? 'sudan' : 'global'
+  if (!query) return sendJson(response, 400, { error: 'Please enter a search query' }, origin)
+  if (query.length > MAX_QUERY_LENGTH) {
+    return sendJson(response, 400, { error: `Search query must be no longer than ${MAX_QUERY_LENGTH} characters` }, origin)
+  }
+
+  const searchQuery = scope === 'sudan' && !/السودان|sudan/i.test(query)
+    ? `${query} Sudan`
+    : query
+
+  try {
+    const tavilyResponse = await fetch('https://api.tavily.com/search', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        query: searchQuery,
+        search_depth: 'basic',
+        topic: 'general',
+        max_results: 8,
+        include_answer: false,
+        include_raw_content: false,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    })
+
+    if (!tavilyResponse.ok) {
+      if (tavilyResponse.status === 429) {
+        return sendJson(response, 429, { error: 'Search provider limit reached. Please try again later.' }, origin)
+      }
+      if (tavilyResponse.status === 401 || tavilyResponse.status === 403) {
+        console.error('Tavily authentication/permission error:', tavilyResponse.status)
+        return sendJson(response, 502, { error: 'Search provider authentication failed. Please contact the administrator.' }, origin)
+      }
+      console.error('Tavily request failed with status:', tavilyResponse.status)
+      return sendJson(response, 502, { error: 'The search provider could not complete this request.' }, origin)
+    }
+
+    const data = await tavilyResponse.json()
+    const results = Array.isArray(data.results) ? data.results.map((item) => {
+      let source = ''
+      try { source = new URL(item.url).hostname.replace(/^www\./, '') } catch { /* omit invalid hostname */ }
+      return {
+        title: typeof item.title === 'string' ? item.title : item.url,
+        url: typeof item.url === 'string' ? item.url : '',
+        snippet: typeof item.content === 'string' ? item.content : '',
+        source,
+        date: typeof item.published_date === 'string' ? item.published_date : '',
+      }
+    }).filter((item) => item.url.startsWith('https://') || item.url.startsWith('http://')) : []
+
+    return sendJson(response, 200, { results, query }, origin)
+  } catch (error) {
+    console.error('Search request failed:', error instanceof Error ? error.name : 'UnknownError')
+    return sendJson(response, 502, { error: 'Search is temporarily unavailable. Please try again.' }, origin)
+  }
+})
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`SUDASEARCH API listening on port ${PORT}`)
+})
