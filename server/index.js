@@ -90,6 +90,7 @@ const server = http.createServer(async (request, response) => {
 
   const query = typeof payload.query === 'string' ? payload.query.trim() : ''
   const scope = payload.scope === 'sudan' ? 'sudan' : 'global'
+  const mode = payload.mode === 'ai' ? 'ai' : 'traditional'
   if (!query) return sendJson(response, 400, { error: 'Please enter a search query' }, origin)
   if (query.length > MAX_QUERY_LENGTH) {
     return sendJson(response, 400, { error: `Search query must be no longer than ${MAX_QUERY_LENGTH} characters` }, origin)
@@ -111,7 +112,7 @@ const server = http.createServer(async (request, response) => {
         search_depth: 'basic',
         topic: 'general',
         max_results: 8,
-        include_answer: false,
+        include_answer: mode === 'ai' ? 'basic' : false,
         include_raw_content: false,
       }),
       signal: AbortSignal.timeout(20_000),
@@ -142,7 +143,8 @@ const server = http.createServer(async (request, response) => {
       }
     }).filter((item) => item.url.startsWith('https://') || item.url.startsWith('http://')) : []
 
-    return sendJson(response, 200, { results, query }, origin)
+    const answer = typeof data.answer === 'string' ? data.answer : ''
+    return sendJson(response, 200, { results, query, ...(mode === 'ai' && answer ? { answer } : {}) }, origin)
   } catch (error) {
     console.error('Search request failed:', error instanceof Error ? error.name : 'UnknownError')
     return sendJson(response, 502, { error: 'Search is temporarily unavailable. Please try again.' }, origin)
