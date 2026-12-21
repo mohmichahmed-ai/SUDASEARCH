@@ -47,6 +47,8 @@ function App() {
   const [query, setQuery] = useState('')
   const [message, setMessage] = useState('')
   const [results, setResults] = useState<SearchResult[]>([])
+  const [answer, setAnswer] = useState('')
+  const [searchedMode, setSearchedMode] = useState<SearchMode | null>(null)
   const [searchedQuery, setSearchedQuery] = useState('')
   const [loading, setLoading] = useState(false)
   const [showSuggestions, setShowSuggestions] = useState(false)
@@ -75,6 +77,8 @@ function App() {
     setShowSuggestions(false)
     setMessage('')
     setResults([])
+    setAnswer('')
+    setSearchedMode(mode)
     setSearchedQuery(searchText)
 
     try {
@@ -82,10 +86,11 @@ function App() {
       const response = await fetch(`${apiBaseUrl}/api/search`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: searchText, scope }),
+        body: JSON.stringify({ query: searchText, scope, mode }),
       })
       const data = await response.json() as {
         results?: SearchResult[]
+        answer?: string
         error?: string
       }
 
@@ -94,6 +99,7 @@ function App() {
       }
 
       setResults(Array.isArray(data.results) ? data.results : [])
+      setAnswer(typeof data.answer === 'string' ? data.answer : '')
       if (!data.results?.length) {
         setMessage(isArabic ? 'لم نعثر على نتائج لهذه العبارة. جرّب كلمات أخرى.' : 'No results found. Try different keywords.')
       }
@@ -194,19 +200,21 @@ function App() {
         </div>
       </section>
 
-      {(loading || results.length > 0) && (
+      {(loading || (results.length > 0 && searchedMode === mode)) && (
         <section className="results-section" aria-live="polite">
           <div className="results-heading">
-            <h2>{isArabic ? 'نتائج البحث' : 'Search results'}</h2>
+            <h2>{mode === 'ai' ? (isArabic ? 'الإجابة الذكية والمصادر' : 'AI answer & sources') : (isArabic ? 'نتائج البحث' : 'Search results')}</h2>
             {results.length > 0 && <span>{isArabic ? `${results.length} نتيجة` : `${results.length} results`}</span>}
           </div>
           {loading && <p className="results-status">{isArabic ? 'جاري البحث في المصادر...' : 'Searching sources...'}</p>}
           {mode === 'ai' && results.length > 0 && (
-            <p className="ai-notice">
-              {isArabic
-                ? 'هذه مصادر فعلية مرتبطة بسؤالك. تلخيصها وصياغة إجابة بالذكاء الاصطناعي لم يُفعّلا بعد.'
-                : 'These are real sources related to your query. AI synthesis and answer generation are not enabled yet.'}
-            </p>
+            <div className="ai-answer">
+              <strong>{isArabic ? '✨ الإجابة المولّدة بالذكاء الاصطناعي' : '✨ AI-generated answer'}</strong>
+              {answer
+                ? <p>{answer}</p>
+                : <p>{isArabic ? 'لم تتوفر إجابة مولّدة لهذا السؤال. يمكنك الاستفادة من المصادر أدناه.' : 'No generated answer was returned. You can use the sources below.'}</p>}
+              <small>{isArabic ? 'الإجابة مبنية على نتائج البحث الظاهرة أدناه، ويُنصح بمراجعة المصادر الأصلية.' : 'Based on the search results below. Please check the original sources.'}</small>
+            </div>
           )}
           {results.map((result) => (
             <article className="result-card" key={result.url}>

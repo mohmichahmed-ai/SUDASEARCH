@@ -114,3 +114,9 @@ button:active { transform:scale(.97); }
 }
 .suggestion-item span { color:var(--muted);font-size:20px; }
 .suggestion-item:hover,.suggestion-item:focus-visible { background:rgba(8,101,217,.12);outline:none; }
+
+
+.ai-answer { margin:12px 0 20px;padding:18px 20px;border:1px solid rgba(8,101,217,.25);border-inline-start:4px solid var(--blue);border-radius:16px;background:rgba(8,101,217,.08);text-align:start; }
+.ai-answer strong { display:block;margin-bottom:9px;color:var(--blue);font-size:17px; }
+.ai-answer p { margin:0 0 10px;color:var(--text);line-height:1.9;white-space:pre-wrap; }
+.ai-answer small { display:block;color:var(--muted);line-height:1.7; }
