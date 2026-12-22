@@ -108,45 +108,58 @@ const server = http.createServer(async (request, response) => {
 
   if (request.url === '/api/images') {
     try {
-      const commonsUrl = new URL('https://commons.wikimedia.org/w/api.php')
-      commonsUrl.search = new URLSearchParams({
-        action: 'query',
-        generator: 'search',
-        gsrsearch: searchQuery,
-        gsrnamespace: '6',
-        gsrlimit: '18',
-        prop: 'imageinfo',
-        iiprop: 'url|extmetadata',
-        iiurlwidth: '640',
-        format: 'json',
-        origin: '*',
-      }).toString()
-
-      const commonsResponse = await fetch(commonsUrl, {
-        headers: { 'User-Agent': 'SUDASEARCH/1.0 (https://sudasearch.onrender.com)' },
-        signal: AbortSignal.timeout(15_000),
-      })
-      if (!commonsResponse.ok) {
-        console.error('Wikimedia Commons request failed:', commonsResponse.status)
-        return sendJson(response, 502, { error: 'Image search is temporarily unavailable.' }, origin)
+      const isArabicImageQuery = /[\u0600-\u06FF]/.test(query)
+      const imageQueries = [searchQuery]
+      if (isArabicImageQuery) {
+        if (/ذكاء\s*اصطناعي|الذكاء\s*الاصطناعي/.test(query)) {
+          imageQueries.push('AI generated image', 'artificial intelligence generated images')
+        } else if (/صورة|صور|تصوير/.test(query)) {
+          imageQueries.push('photography')
+        }
       }
 
-      const commonsData = await commonsResponse.json()
-      const pages = Object.values(commonsData.query?.pages || {})
-        .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-      const images = pages.map((page) => {
-        const info = page.imageinfo?.[0]
-        if (!info?.thumburl || !info?.descriptionurl) return null
-        const metadata = info.extmetadata || {}
-        return {
-          title: String(page.title || '').replace(/^File:/, ''),
-          thumbnail: info.thumburl,
-          imageUrl: info.url || info.thumburl,
-          pageUrl: info.descriptionurl,
-          license: cleanMetadata(metadata.LicenseShortName?.value || metadata.UsageTerms?.value),
-          artist: cleanMetadata(metadata.Artist?.value || metadata.Credit?.value),
+      let images = []
+      for (const imageQuery of [...new Set(imageQueries)]) {
+        const commonsUrl = new URL('https://commons.wikimedia.org/w/api.php')
+        commonsUrl.search = new URLSearchParams({
+          action: 'query',
+          generator: 'search',
+          gsrsearch: imageQuery,
+          gsrnamespace: '6',
+          gsrlimit: '18',
+          prop: 'imageinfo',
+          iiprop: 'url|extmetadata',
+          iiurlwidth: '640',
+          format: 'json',
+        }).toString()
+
+        const commonsResponse = await fetch(commonsUrl, {
+          headers: { 'User-Agent': 'SUDASEARCH/1.0 (https://sudasearch.onrender.com)' },
+          signal: AbortSignal.timeout(12_000),
+        })
+        if (!commonsResponse.ok) {
+          console.error('Wikimedia Commons request failed:', commonsResponse.status)
+          continue
         }
-      }).filter(Boolean).slice(0, 12)
+
+        const commonsData = await commonsResponse.json()
+        const pages = Object.values(commonsData.query?.pages || {})
+          .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+        images = pages.map((page) => {
+          const info = page.imageinfo?.[0]
+          if (!info?.thumburl || !info?.descriptionurl) return null
+          const metadata = info.extmetadata || {}
+          return {
+            title: String(page.title || '').replace(/^File:/, ''),
+            thumbnail: info.thumburl,
+            imageUrl: info.url || info.thumburl,
+            pageUrl: info.descriptionurl,
+            license: cleanMetadata(metadata.LicenseShortName?.value || metadata.UsageTerms?.value),
+            artist: cleanMetadata(metadata.Artist?.value || metadata.Credit?.value),
+          }
+        }).filter(Boolean).slice(0, 12)
+        if (images.length) break
+      }
 
       return sendJson(response, 200, { images, query }, origin)
     } catch (error) {
