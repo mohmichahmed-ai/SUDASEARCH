@@ -43,6 +43,16 @@ function getSuggestions(value: string) {
   return source.filter((item) => item.toLocaleLowerCase().startsWith(normalized)).slice(0, 5)
 }
 
+function formatPublishedDate(value: string, language: Language) {
+  const timestamp = Date.parse(value)
+  if (!Number.isFinite(timestamp)) return ''
+  return new Intl.DateTimeFormat(language === 'ar' ? 'ar' : 'en', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(timestamp))
+}
+
 function App() {
   const [language, setLanguage] = useState<Language>(() =>
     (localStorage.getItem('sudasearch-language') as Language) || 'ar'
@@ -253,17 +263,33 @@ function App() {
               </div>
             </>
           )}
-          {results.map((result) => (
+          {results.length > 0 && (
+            <p className="source-transparency-note">
+              {isArabic
+                ? 'نعرض اسم النطاق وتاريخ النشر عندما يتيحهما المصدر. عدم ظهور التاريخ يعني أنه غير متوفر لدينا، وظهور المصدر لا يُعدّ تصديقاً مستقلاً على محتوى الصفحة؛ راجع المصدر الأصلي.'
+                : 'We show the source domain and publication date when available. A missing date means it was not provided to us; listing a source is not an independent verification of its content. Check the original page.'}
+            </p>
+          )}
+          {results.map((result) => {
+            const publishedDate = formatPublishedDate(result.date, language)
+            let sourceName = result.source
+            if (!sourceName) {
+              try { sourceName = new URL(result.url).hostname.replace(/^www\\./, '') } catch { sourceName = '' }
+            }
+            return (
             <article className="result-card" key={result.url}>
               <div className="result-meta">
-                <span>{result.source || new URL(result.url).hostname}</span>
-                {result.date && <span>{result.date}</span>}
+                <span>{isArabic ? 'المصدر: ' : 'Source: '}{sourceName || (isArabic ? 'غير محدد' : 'Not identified')}</span>
+                <span>{publishedDate
+                  ? (isArabic ? 'تاريخ النشر: ' : 'Published: ') + publishedDate
+                  : (isArabic ? 'تاريخ النشر غير متوفر' : 'Publication date unavailable')}</span>
               </div>
               <h3><a href={result.url} target="_blank" rel="noopener noreferrer">{result.title}</a></h3>
               {result.snippet && <p>{result.snippet}</p>}
               <a className="result-url" href={result.url} target="_blank" rel="noopener noreferrer">{result.url}</a>
             </article>
-          ))}
+            )
+          })}
           {searchedQuery && (mode === 'images' ? images.length > 0 : results.length > 0) && (
             <p className="results-footnote">{isArabic ? 'مصادر البحث لعبارة:' : 'Sources for:'} «{searchedQuery}»</p>
           )}
