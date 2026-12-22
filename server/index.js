@@ -223,8 +223,23 @@ const server = http.createServer(async (request, response) => {
     }) : []
 
     const rankedResults = rankResultsByRelevance(results, query)
+    // News queries are ordered by verified provider publication dates.
+    // Undated results stay visible, but are placed after dated results.
+    const orderedResults = isNewsQuery(query)
+      ? rankedResults
+        .map((item, index) => ({ item, index, timestamp: Date.parse(item.date) }))
+        .sort((a, b) => {
+          const aHasDate = Number.isFinite(a.timestamp)
+          const bHasDate = Number.isFinite(b.timestamp)
+          if (aHasDate && bHasDate) return b.timestamp - a.timestamp || a.index - b.index
+          if (aHasDate) return -1
+          if (bHasDate) return 1
+          return a.index - b.index
+        })
+        .map(({ item }) => item)
+      : rankedResults
     const answer = typeof data.answer === 'string' ? data.answer : ''
-    return sendJson(response, 200, { results: rankedResults, query, ...(mode === 'ai' && answer ? { answer } : {}) }, origin)
+    return sendJson(response, 200, { results: orderedResults, query, ...(mode === 'ai' && answer ? { answer } : {}) }, origin)
   } catch (error) {
     console.error('Search request failed:', error instanceof Error ? error.name : 'UnknownError')
     return sendJson(response, 502, { error: 'Search is temporarily unavailable. Please try again.' }, origin)
