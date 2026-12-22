@@ -43,16 +43,6 @@ function getSuggestions(value: string) {
   return source.filter((item) => item.toLocaleLowerCase().startsWith(normalized)).slice(0, 5)
 }
 
-function formatPublishedDate(value: string, language: Language) {
-  const timestamp = Date.parse(value)
-  if (!Number.isFinite(timestamp)) return ''
-  return new Intl.DateTimeFormat(language === 'ar' ? 'ar' : 'en', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(new Date(timestamp))
-}
-
 function App() {
   const [language, setLanguage] = useState<Language>(() =>
     (localStorage.getItem('sudasearch-language') as Language) || 'ar'
