@@ -238,7 +238,12 @@ const server = http.createServer(async (request, response) => {
       return true
     }) : []
 
-    const rankedResults = rankResultsByRelevance(results, query)
+    // Arabic queries should return Arabic-titled pages, not English pages merely matching the topic.
+    // Do not machine-translate titles: keep the publisher's original title and avoid misleading users.
+    const languageFilteredResults = isArabicQuery(query)
+      ? results.filter((item) => /[\\u0600-\\u06FF]/.test(item.title))
+      : results
+    const rankedResults = rankResultsByRelevance(languageFilteredResults, query)
     // Explicit latest-news searches must not fall back to stale or undated pages.
     const now = Date.now()
     const latestCutoff = now - 7 * 24 * 60 * 60 * 1000
