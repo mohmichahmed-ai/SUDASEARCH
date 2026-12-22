@@ -3,8 +3,16 @@ import './App.css'
 
 type Language = 'ar' | 'en'
 type Theme = 'light' | 'dark'
-type SearchMode = 'ai' | 'traditional'
+type SearchMode = 'ai' | 'traditional' | 'images'
 type SearchScope = 'global' | 'sudan'
+type ImageResult = {
+  title: string
+  thumbnail: string
+  pageUrl: string
+  imageUrl: string
+  license: string
+  artist: string
+}
 type SearchResult = {
   title: string
   url: string
@@ -47,6 +55,7 @@ function App() {
   const [query, setQuery] = useState('')
   const [message, setMessage] = useState('')
   const [results, setResults] = useState<SearchResult[]>([])
+  const [images, setImages] = useState<ImageResult[]>([])
   const [answer, setAnswer] = useState('')
   const [searchedMode, setSearchedMode] = useState<SearchMode | null>(null)
   const [searchedQuery, setSearchedQuery] = useState('')
@@ -77,19 +86,22 @@ function App() {
     setShowSuggestions(false)
     setMessage('')
     setResults([])
+    setImages([])
     setAnswer('')
     setSearchedMode(mode)
     setSearchedQuery(searchText)
 
     try {
       const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
-      const response = await fetch(`${apiBaseUrl}/api/search`, {
+      const endpoint = mode === 'images' ? '/api/images' : '/api/search'
+      const response = await fetch(`${apiBaseUrl}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: searchText, scope, mode }),
       })
       const data = await response.json() as {
         results?: SearchResult[]
+        images?: ImageResult[]
         answer?: string
         error?: string
       }
@@ -99,8 +111,10 @@ function App() {
       }
 
       setResults(Array.isArray(data.results) ? data.results : [])
+      setImages(Array.isArray(data.images) ? data.images : [])
       setAnswer(typeof data.answer === 'string' ? data.answer : '')
-      if (!data.results?.length) {
+      const hasResults = mode === 'images' ? Boolean(data.images?.length) : Boolean(data.results?.length)
+      if (!hasResults) {
         setMessage(isArabic ? 'لم نعثر على نتائج لهذه العبارة. جرّب كلمات أخرى.' : 'No results found. Try different keywords.')
       }
     } catch (error) {
@@ -195,16 +209,19 @@ function App() {
             <button className={mode === 'traditional' ? 'mode-button active' : 'mode-button'} onClick={() => setMode('traditional')} type="button">
               ☷ {isArabic ? 'البحث التقليدي' : 'Traditional Search'}
             </button>
+            <button className={mode === 'images' ? 'mode-button active' : 'mode-button'} onClick={() => setMode('images')} type="button">
+              🖼️ {isArabic ? 'البحث عن الصور' : 'Image Search'}
+            </button>
           </div>
           {message && <p className="search-message" role="status">{message}</p>}
         </div>
       </section>
 
-      {(loading || (results.length > 0 && searchedMode === mode)) && (
+      {(loading || ((results.length > 0 || images.length > 0) && searchedMode === mode)) && (
         <section className="results-section" aria-live="polite">
           <div className="results-heading">
-            <h2>{mode === 'ai' ? (isArabic ? 'الإجابة الذكية والمصادر' : 'AI answer & sources') : (isArabic ? 'نتائج البحث' : 'Search results')}</h2>
-            {results.length > 0 && <span>{isArabic ? `${results.length} نتيجة` : `${results.length} results`}</span>}
+            <h2>{mode === 'ai' ? (isArabic ? 'الإجابة الذكية والمصادر' : 'AI answer & sources') : mode === 'images' ? (isArabic ? 'نتائج البحث عن الصور' : 'Image search results') : (isArabic ? 'نتائج البحث' : 'Search results')}</h2>
+            {(mode === 'images' ? images.length : results.length) > 0 && <span>{isArabic ? `${mode === 'images' ? images.length : results.length} نتيجة` : `${mode === 'images' ? images.length : results.length} results`}</span>}
           </div>
           {loading && <p className="results-status">{isArabic ? 'جاري البحث في المصادر...' : 'Searching sources...'}</p>}
           {mode === 'ai' && results.length > 0 && (
@@ -215,6 +232,26 @@ function App() {
                 : <p>{isArabic ? 'لم تتوفر إجابة مولّدة لهذا السؤال. يمكنك الاستفادة من المصادر أدناه.' : 'No generated answer was returned. You can use the sources below.'}</p>}
               <small>{isArabic ? 'الإجابة مبنية على نتائج البحث الظاهرة أدناه، ويُنصح بمراجعة المصادر الأصلية.' : 'Based on the search results below. Please check the original sources.'}</small>
             </div>
+          )}
+          {mode === 'images' && images.length > 0 && (
+            <>
+              <p className="image-search-note">{isArabic ? 'الصور من ويكيميديا كومنز. افتح صفحة المصدر لمراجعة الترخيص ونسب الصورة إلى صاحبها قبل إعادة الاستخدام.' : 'Images from Wikimedia Commons. Open the source page to review the license and attribution before reuse.'}</p>
+              <div className="image-results-grid">
+                {images.map((item) => (
+                  <article className="image-result-card" key={item.pageUrl}>
+                    <a href={item.pageUrl} target="_blank" rel="noopener noreferrer" aria-label={item.title}>
+                      <img src={item.thumbnail} alt={item.title} loading="lazy" />
+                    </a>
+                    <div className="image-result-info">
+                      <a href={item.pageUrl} target="_blank" rel="noopener noreferrer">{item.title}</a>
+                      {item.artist && <small>{isArabic ? 'المصور: ' : 'Artist: '}{item.artist}</small>}
+                      {item.license && <small>{isArabic ? 'الترخيص: ' : 'License: '}{item.license}</small>}
+                      <a className="result-url" href={item.pageUrl} target="_blank" rel="noopener noreferrer">{isArabic ? 'صفحة الصورة والمصدر' : 'Image source page'}</a>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </>
           )}
           {results.map((result) => (
             <article className="result-card" key={result.url}>
@@ -227,7 +264,7 @@ function App() {
               <a className="result-url" href={result.url} target="_blank" rel="noopener noreferrer">{result.url}</a>
             </article>
           ))}
-          {searchedQuery && results.length > 0 && (
+          {searchedQuery && (mode === 'images' ? images.length > 0 : results.length > 0) && (
             <p className="results-footnote">{isArabic ? 'مصادر البحث لعبارة:' : 'Sources for:'} «{searchedQuery}»</p>
           )}
         </section>
