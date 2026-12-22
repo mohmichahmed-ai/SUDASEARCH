@@ -18,6 +18,10 @@ function isNewsQuery(query) {
   return /(?:\bnews\b|\blatest\b|\btoday\b|\bbreaking\b|\bcurrent\b|\bupdates?\b|\bheadlines?\b|أخبار|خبر|عاجل|اليوم|آخر\s+التطورات|مستجدات|آخر\s+الأخبار|انتخابات|مؤتمر|اشتباكات|الحرب|مفاوضات|تصريحات)/i.test(query)
 }
 
+function cleanMetadata(value) {
+  return String(value || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\\s+/g, ' ').trim().slice(0, 240)
+}
+
 function sendJson(response, status, data, origin) {
   response.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -75,12 +79,8 @@ const server = http.createServer(async (request, response) => {
     return sendJson(response, 200, { status: 'ok', service: 'sudasearch-api' }, origin)
   }
 
-  if (request.method !== 'POST' || request.url !== '/api/search') {
+  if (request.method !== 'POST' || !['/api/search', '/api/images'].includes(request.url)) {
     return sendJson(response, 404, { error: 'Not found' }, origin)
-  }
-
-  if (!API_KEY) {
-    return sendJson(response, 503, { error: 'Search service is not configured yet' }, origin)
   }
 
   if (isRateLimited(getClientAddress(request))) {
@@ -105,6 +105,59 @@ const server = http.createServer(async (request, response) => {
   const searchQuery = scope === 'sudan' && !/السودان|sudan/i.test(query)
     ? `${query} Sudan`
     : query
+
+  if (request.url === '/api/images') {
+    try {
+      const commonsUrl = new URL('https://commons.wikimedia.org/w/api.php')
+      commonsUrl.search = new URLSearchParams({
+        action: 'query',
+        generator: 'search',
+        gsrsearch: searchQuery,
+        gsrnamespace: '6',
+        gsrlimit: '18',
+        prop: 'imageinfo',
+        iiprop: 'url|extmetadata',
+        iiurlwidth: '640',
+        format: 'json',
+        origin: '*',
+      }).toString()
+
+      const commonsResponse = await fetch(commonsUrl, {
+        headers: { 'User-Agent': 'SUDASEARCH/1.0 (https://sudasearch.onrender.com)' },
+        signal: AbortSignal.timeout(15_000),
+      })
+      if (!commonsResponse.ok) {
+        console.error('Wikimedia Commons request failed:', commonsResponse.status)
+        return sendJson(response, 502, { error: 'Image search is temporarily unavailable.' }, origin)
+      }
+
+      const commonsData = await commonsResponse.json()
+      const pages = Object.values(commonsData.query?.pages || {})
+        .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+      const images = pages.map((page) => {
+        const info = page.imageinfo?.[0]
+        if (!info?.thumburl || !info?.descriptionurl) return null
+        const metadata = info.extmetadata || {}
+        return {
+          title: String(page.title || '').replace(/^File:/, ''),
+          thumbnail: info.thumburl,
+          imageUrl: info.url || info.thumburl,
+          pageUrl: info.descriptionurl,
+          license: cleanMetadata(metadata.LicenseShortName?.value || metadata.UsageTerms?.value),
+          artist: cleanMetadata(metadata.Artist?.value || metadata.Credit?.value),
+        }
+      }).filter(Boolean).slice(0, 12)
+
+      return sendJson(response, 200, { images, query }, origin)
+    } catch (error) {
+      console.error('Image search request failed:', error instanceof Error ? error.name : 'UnknownError')
+      return sendJson(response, 502, { error: 'Image search is temporarily unavailable. Please try again.' }, origin)
+    }
+  }
+
+  if (!API_KEY) {
+    return sendJson(response, 503, { error: 'Search service is not configured yet' }, origin)
+  }
 
   try {
     const tavilyResponse = await fetch('https://api.tavily.com/search', {
