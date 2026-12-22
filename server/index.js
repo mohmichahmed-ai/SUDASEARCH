@@ -1,3 +1,5 @@
+import { rankResultsByRelevance } from './searchRanking.js'
+
 import http from 'node:http'
 
 const PORT = Number(process.env.PORT || 8787)
@@ -154,8 +156,9 @@ const server = http.createServer(async (request, response) => {
       return true
     }) : []
 
+    const rankedResults = rankResultsByRelevance(results, query)
     const answer = typeof data.answer === 'string' ? data.answer : ''
-    return sendJson(response, 200, { results, query, ...(mode === 'ai' && answer ? { answer } : {}) }, origin)
+    return sendJson(response, 200, { results: rankedResults, query, ...(mode === 'ai' && answer ? { answer } : {}) }, origin)
   } catch (error) {
     console.error('Search request failed:', error instanceof Error ? error.name : 'UnknownError')
     return sendJson(response, 502, { error: 'Search is temporarily unavailable. Please try again.' }, origin)
