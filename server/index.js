@@ -14,8 +14,22 @@ const rateBuckets = new Map()
 const MAX_REQUESTS_PER_MINUTE = 20
 const MAX_QUERY_LENGTH = 400
 
+function normalizeArabicQuery(query) {
+  return query.replace(/[أإآٱ]/g, 'ا').replace(/\s+/g, ' ').trim()
+}
+
 function isNewsQuery(query) {
-  return /(?:\bnews\b|\blatest\b|\btoday\b|\bbreaking\b|\bcurrent\b|\bupdates?\b|\bheadlines?\b|أخبار|خبر|عاجل|اليوم|آخر\s+التطورات|مستجدات|آخر\s+الأخبار|انتخابات|مؤتمر|اشتباكات|الحرب|مفاوضات|تصريحات)/i.test(query)
+  const normalized = normalizeArabicQuery(query)
+  return /(?:\bnews\b|\blatest\b|\btoday\b|\bbreaking\b|\bcurrent\b|\bupdates?\b|\bheadlines?\b|اخبار|خبر|عاجل|اليوم|اخر\s+التطورات|مستجدات|اخر\s+الاخبار|انتخابات|مؤتمر|اشتباكات|الحرب|مفاوضات|تصريحات)/i.test(normalized)
+}
+
+function isLatestNewsQuery(query) {
+  const normalized = normalizeArabicQuery(query)
+  return /(?:\blatest\b|\bbreaking\b|اخر\s+(?:ال)?اخبار|اخر\s+التطورات|عاجل|اليوم)/i.test(normalized)
+}
+
+function isArabicQuery(query) {
+  return /[\u0600-\u06FF]/.test(query)
 }
 
 function cleanMetadata(value) {
@@ -180,10 +194,12 @@ const server = http.createServer(async (request, response) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        query: searchQuery,
+        query: mode === 'ai' && isArabicQuery(query)
+          ? `${searchQuery} — أجب باللغة العربية فقط وبأسلوب واضح ومختصر.`
+          : searchQuery,
         search_depth: 'basic',
         topic: isNewsQuery(query) ? 'news' : 'general',
-        ...(isNewsQuery(query) ? { time_range: 'month' } : {}),
+        ...(isLatestNewsQuery(query) ? { time_range: 'week' } : isNewsQuery(query) ? { time_range: 'month' } : {}),
         max_results: 15,
         include_published_date: true,
         include_answer: mode === 'ai' ? 'basic' : false,
@@ -223,10 +239,18 @@ const server = http.createServer(async (request, response) => {
     }) : []
 
     const rankedResults = rankResultsByRelevance(results, query)
-    // News queries are ordered by verified provider publication dates.
-    // Undated results stay visible, but are placed after dated results.
+    // Explicit latest-news searches must not fall back to stale or undated pages.
+    const now = Date.now()
+    const latestCutoff = now - 7 * 24 * 60 * 60 * 1000
+    const freshNewsResults = isLatestNewsQuery(query)
+      ? rankedResults.filter((item) => {
+          const timestamp = Date.parse(item.date)
+          return Number.isFinite(timestamp) && timestamp >= latestCutoff && timestamp <= now + 24 * 60 * 60 * 1000
+        })
+      : rankedResults
+    // News results are ordered newest-first; undated results remain last for ordinary news searches.
     const orderedResults = isNewsQuery(query)
-      ? rankedResults
+      ? freshNewsResults
         .map((item, index) => ({ item, index, timestamp: Date.parse(item.date) }))
         .sort((a, b) => {
           const aHasDate = Number.isFinite(a.timestamp)
