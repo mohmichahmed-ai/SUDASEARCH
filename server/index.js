@@ -12,6 +12,10 @@ const rateBuckets = new Map()
 const MAX_REQUESTS_PER_MINUTE = 20
 const MAX_QUERY_LENGTH = 400
 
+function isNewsQuery(query) {
+  return /(?:\bnews\b|\blatest\b|\btoday\b|\bbreaking\b|\bcurrent\b|\bupdates?\b|\bheadlines?\b|أخبار|خبر|عاجل|اليوم|آخر\s+التطورات|مستجدات|آخر\s+الأخبار|انتخابات|مؤتمر|اشتباكات|الحرب|مفاوضات|تصريحات)/i.test(query)
+}
+
 function sendJson(response, status, data, origin) {
   response.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -110,8 +114,10 @@ const server = http.createServer(async (request, response) => {
       body: JSON.stringify({
         query: searchQuery,
         search_depth: 'basic',
-        topic: 'general',
-        max_results: 8,
+        topic: isNewsQuery(query) ? 'news' : 'general',
+        ...(isNewsQuery(query) ? { time_range: 'month' } : {}),
+        max_results: 15,
+        include_published_date: true,
         include_answer: mode === 'ai' ? 'basic' : false,
         include_raw_content: false,
       }),
@@ -131,6 +137,7 @@ const server = http.createServer(async (request, response) => {
     }
 
     const data = await tavilyResponse.json()
+    const seenUrls = new Set()
     const results = Array.isArray(data.results) ? data.results.map((item) => {
       let source = ''
       try { source = new URL(item.url).hostname.replace(/^www\./, '') } catch { /* omit invalid hostname */ }
@@ -141,7 +148,11 @@ const server = http.createServer(async (request, response) => {
         source,
         date: typeof item.published_date === 'string' ? item.published_date : '',
       }
-    }).filter((item) => item.url.startsWith('https://') || item.url.startsWith('http://')) : []
+    }).filter((item) => {
+      if (!/^https?:\/\//.test(item.url) || seenUrls.has(item.url)) return false
+      seenUrls.add(item.url)
+      return true
+    }) : []
 
     const answer = typeof data.answer === 'string' ? data.answer : ''
     return sendJson(response, 200, { results, query, ...(mode === 'ai' && answer ? { answer } : {}) }, origin)
