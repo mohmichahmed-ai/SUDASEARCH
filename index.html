@@ -40,7 +40,13 @@
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Lightweight HTML fallback for search crawlers before the React app renders. React replaces this on startup. -->
+      <main>
+        <h1>محرك بحث ذكي .. للسودان والعالم</h1>
+        <p>سوداسيرش SUDASEARCH محرك بحث ذكي يتيح البحث بالعربية والإنجليزية، واكتشاف المعلومات والمواقع والأخبار والصور من السودان والعالم، مع روابط واضحة للمصادر الأصلية.</p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
