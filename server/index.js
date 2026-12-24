@@ -149,33 +149,41 @@ const server = http.createServer(async (request, response) => {
           format: 'json',
         }).toString()
 
-        const commonsResponse = await fetch(commonsUrl, {
-          headers: { 'User-Agent': 'SUDASEARCH/1.0 (https://sudasearch.onrender.com)' },
-          signal: AbortSignal.timeout(12_000),
-        })
-        if (!commonsResponse.ok) {
-          console.error('[images] Wikimedia response not OK:', { query: imageQuery.slice(0, 80), status: commonsResponse.status })
-          continue
-        }
-
-        const commonsData = await commonsResponse.json()
-        const pages = Object.values(commonsData.query?.pages || {})
-        console.info('[images] Wikimedia response parsed:', { query: imageQuery.slice(0, 80), status: commonsResponse.status, pages: pages.length })
-        const orderedPages = pages.sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-        images = orderedPages.map((page) => {
-          const info = page.imageinfo?.[0]
-          if (!info?.thumburl || !info?.descriptionurl) return null
-          const metadata = info.extmetadata || {}
-          return {
-            title: String(page.title || '').replace(/^File:/, ''),
-            thumbnail: info.thumburl,
-            imageUrl: info.url || info.thumburl,
-            pageUrl: info.descriptionurl,
-            license: cleanMetadata(metadata.LicenseShortName?.value || metadata.UsageTerms?.value),
-            artist: cleanMetadata(metadata.Artist?.value || metadata.Credit?.value),
+        // Wikimedia can occasionally return HTTP 200 with an empty query.pages object.
+        // Retry that transient empty response a maximum of two additional times.
+        for (let attempt = 1; attempt <= 3; attempt += 1) {
+          const commonsResponse = await fetch(commonsUrl, {
+            headers: { 'User-Agent': 'SUDASEARCH/1.0 (https://sudasearch.onrender.com)' },
+            signal: AbortSignal.timeout(8_000),
+          })
+          if (!commonsResponse.ok) {
+            console.error('[images] Wikimedia response not OK:', { query: imageQuery.slice(0, 80), status: commonsResponse.status, attempt })
+            break
           }
-        }).filter(Boolean).slice(0, 12)
-        console.info('[images] usable images:', { query: imageQuery.slice(0, 80), count: images.length })
+
+          const commonsData = await commonsResponse.json()
+          const pages = Object.values(commonsData.query?.pages || {})
+          console.info('[images] Wikimedia response parsed:', { query: imageQuery.slice(0, 80), status: commonsResponse.status, pages: pages.length, attempt })
+          const orderedPages = pages.sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+          images = orderedPages.map((page) => {
+            const info = page.imageinfo?.[0]
+            if (!info?.thumburl || !info?.descriptionurl) return null
+            const metadata = info.extmetadata || {}
+            return {
+              title: String(page.title || '').replace(/^File:/, ''),
+              thumbnail: info.thumburl,
+              imageUrl: info.url || info.thumburl,
+              pageUrl: info.descriptionurl,
+              license: cleanMetadata(metadata.LicenseShortName?.value || metadata.UsageTerms?.value),
+              artist: cleanMetadata(metadata.Artist?.value || metadata.Credit?.value),
+            }
+          }).filter(Boolean).slice(0, 12)
+          console.info('[images] usable images:', { query: imageQuery.slice(0, 80), count: images.length, attempt })
+
+          if (pages.length > 0 || images.length > 0 || attempt === 3) break
+          console.warn('[images] Wikimedia returned no pages; retrying:', { query: imageQuery.slice(0, 80), nextAttempt: attempt + 1 })
+          await new Promise((resolve) => setTimeout(resolve, 350))
+        }
         if (images.length) break
       }
 
