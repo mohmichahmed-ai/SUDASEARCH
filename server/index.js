@@ -279,8 +279,8 @@ const server = http.createServer(async (request, response) => {
               if (fallbackImages.length > 0) {
                 const fallbackSeen = new Set()
                 images = fallbackImages.filter((item) => {
-                  const imageKey = String(item.imageUrl || '').split(/[?#]/)[0].replace(/\\/+$/, '').toLowerCase()
-                  const pageKey = String(item.pageUrl || '').split(/[?#]/)[0].replace(/\\/+$/, '').toLowerCase()
+                  const imageKey = String(item.imageUrl || '').split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase()
+                  const pageKey = String(item.pageUrl || '').split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase()
                   const titleKey = String(item.title || '').trim().toLowerCase() + '|' + String(item.artist || '').trim().toLowerCase()
                   const keys = [imageKey, pageKey, titleKey].filter((value) => value && value !== '|')
                   if (keys.some((key) => fallbackSeen.has(key))) return false
