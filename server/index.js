@@ -223,7 +223,8 @@ const server = http.createServer(async (request, response) => {
         }).toString()
 
         // Wikimedia can occasionally return HTTP 200 with an empty query.pages object.
-        // Retry that transient empty response a maximum of two additional times.
+        // Prefer a fast Openverse fallback over making users wait through repeated empty retries.
+        let usedOpenverseFallback = false
         for (let attempt = 1; attempt <= 3; attempt += 1) {
           try {
             const commonsResponse = await fetch(commonsUrl, {
@@ -269,6 +270,32 @@ const server = http.createServer(async (request, response) => {
             })
 
             if (pages.length > 0 || wikimediaImages.length > 0 || attempt === 3) break
+
+            // If Wikimedia is empty but Openverse is already ready, return its usable
+            // results now instead of waiting through more retries. Openverse may itself
+            // index Commons images, so retain those when Wikimedia returned nothing.
+            if (attempt === 1) {
+              const fallbackImages = await openversePromise
+              if (fallbackImages.length > 0) {
+                const fallbackSeen = new Set()
+                images = fallbackImages.filter((item) => {
+                  const imageKey = String(item.imageUrl || '').split(/[?#]/)[0].replace(/\\/+$/, '').toLowerCase()
+                  const pageKey = String(item.pageUrl || '').split(/[?#]/)[0].replace(/\\/+$/, '').toLowerCase()
+                  const titleKey = String(item.title || '').trim().toLowerCase() + '|' + String(item.artist || '').trim().toLowerCase()
+                  const keys = [imageKey, pageKey, titleKey].filter((value) => value && value !== '|')
+                  if (keys.some((key) => fallbackSeen.has(key))) return false
+                  keys.forEach((key) => fallbackSeen.add(key))
+                  return true
+                }).slice(0, 12)
+                usedOpenverseFallback = true
+                console.info('[images] using fast Openverse fallback while Wikimedia is empty:', {
+                  query: imageQuery.slice(0, 80),
+                  total: images.length,
+                })
+                break
+              }
+            }
+
             console.warn('[images] Wikimedia returned no pages; retrying:', {
               query: imageQuery.slice(0, 80),
               nextAttempt: attempt + 1,
@@ -283,6 +310,8 @@ const server = http.createServer(async (request, response) => {
             break
           }
         }
+
+        if (usedOpenverseFallback) break
 
         const openverseImages = await openversePromise
         // Openverse can index Wikimedia items too; skip its Wikimedia/Commons entries
