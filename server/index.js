@@ -121,6 +121,7 @@ const server = http.createServer(async (request, response) => {
     : query
 
   if (request.url === '/api/images') {
+    console.info('[images] request received:', { query: query.slice(0, 80), scope, mode })
     try {
       const isArabicImageQuery = /[\u0600-\u06FF]/.test(query)
       const imageQueries = [searchQuery]
@@ -134,6 +135,7 @@ const server = http.createServer(async (request, response) => {
 
       let images = []
       for (const imageQuery of [...new Set(imageQueries)]) {
+        console.info('[images] querying Wikimedia Commons:', { query: imageQuery.slice(0, 80) })
         const commonsUrl = new URL('https://commons.wikimedia.org/w/api.php')
         commonsUrl.search = new URLSearchParams({
           action: 'query',
@@ -152,14 +154,15 @@ const server = http.createServer(async (request, response) => {
           signal: AbortSignal.timeout(12_000),
         })
         if (!commonsResponse.ok) {
-          console.error('Wikimedia Commons request failed:', commonsResponse.status)
+          console.error('[images] Wikimedia response not OK:', { query: imageQuery.slice(0, 80), status: commonsResponse.status })
           continue
         }
 
         const commonsData = await commonsResponse.json()
         const pages = Object.values(commonsData.query?.pages || {})
-          .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-        images = pages.map((page) => {
+        console.info('[images] Wikimedia response parsed:', { query: imageQuery.slice(0, 80), status: commonsResponse.status, pages: pages.length })
+        const orderedPages = pages.sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+        images = orderedPages.map((page) => {
           const info = page.imageinfo?.[0]
           if (!info?.thumburl || !info?.descriptionurl) return null
           const metadata = info.extmetadata || {}
@@ -172,12 +175,14 @@ const server = http.createServer(async (request, response) => {
             artist: cleanMetadata(metadata.Artist?.value || metadata.Credit?.value),
           }
         }).filter(Boolean).slice(0, 12)
+        console.info('[images] usable images:', { query: imageQuery.slice(0, 80), count: images.length })
         if (images.length) break
       }
 
+      console.info('[images] request completed:', { query: query.slice(0, 80), totalImages: images.length })
       return sendJson(response, 200, { images, query }, origin)
     } catch (error) {
-      console.error('Image search request failed:', error instanceof Error ? error.name : 'UnknownError')
+      console.error('[images] request failed:', { query: query.slice(0, 80), error: error instanceof Error ? error.name : 'UnknownError' })
       return sendJson(response, 502, { error: 'Image search is temporarily unavailable. Please try again.' }, origin)
     }
   }
