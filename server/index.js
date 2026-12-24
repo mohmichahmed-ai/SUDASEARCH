@@ -133,8 +133,81 @@ const server = http.createServer(async (request, response) => {
         }
       }
 
+      const searchOpenverseImages = async (imageQuery) => {
+        console.info('[images] querying Openverse:', { query: imageQuery.slice(0, 80) })
+        const openverseUrl = new URL('https://api.openverse.org/v1/images/')
+        openverseUrl.search = new URLSearchParams({
+          q: imageQuery,
+          page_size: '12',
+          mature: 'false',
+        }).toString()
+
+        try {
+          const openverseResponse = await fetch(openverseUrl, {
+            headers: {
+              Accept: 'application/json',
+              'User-Agent': 'SUDASEARCH/1.0 (https://sudasearch.onrender.com)',
+            },
+            signal: AbortSignal.timeout(6_500),
+          })
+
+          if (!openverseResponse.ok) {
+            console.warn('[images] Openverse response not OK:', {
+              query: imageQuery.slice(0, 80),
+              status: openverseResponse.status,
+            })
+            return []
+          }
+
+          const openverseData = await openverseResponse.json()
+          const results = Array.isArray(openverseData.results) ? openverseData.results : []
+          const mappedImages = results.map((item) => {
+            const imageUrl = typeof item.url === 'string' ? item.url : ''
+            const thumbnail = typeof item.thumbnail === 'string' ? item.thumbnail : imageUrl
+            const pageUrl = typeof item.foreign_landing_url === 'string'
+              ? item.foreign_landing_url
+              : (typeof item.detail_url === 'string' ? item.detail_url : '')
+            if (!/^https:\/\//i.test(imageUrl) || !/^https:\/\//i.test(thumbnail) || !/^https:\/\//i.test(pageUrl)) {
+              return null
+            }
+
+            const licenseCode = cleanMetadata(item.license).toUpperCase()
+            const licenseVersion = cleanMetadata(item.license_version)
+            const license = licenseCode
+              ? 'CC ' + licenseCode + (licenseVersion ? ' ' + licenseVersion : '')
+              : ''
+            return {
+              title: cleanMetadata(item.title) || 'Untitled image',
+              thumbnail,
+              imageUrl,
+              pageUrl,
+              license,
+              artist: cleanMetadata(item.creator),
+              provider: cleanMetadata(item.provider || item.source),
+            }
+          }).filter(Boolean)
+
+          console.info('[images] Openverse response parsed:', {
+            query: imageQuery.slice(0, 80),
+            status: openverseResponse.status,
+            results: results.length,
+            usable: mappedImages.length,
+          })
+          return mappedImages.slice(0, 12)
+        } catch (error) {
+          console.warn('[images] Openverse request failed:', {
+            query: imageQuery.slice(0, 80),
+            error: error instanceof Error ? error.name : 'UnknownError',
+          })
+          return []
+        }
+      }
+
       let images = []
       for (const imageQuery of [...new Set(imageQueries)]) {
+        const openversePromise = searchOpenverseImages(imageQuery)
+        let wikimediaImages = []
+
         console.info('[images] querying Wikimedia Commons:', { query: imageQuery.slice(0, 80) })
         const commonsUrl = new URL('https://commons.wikimedia.org/w/api.php')
         commonsUrl.search = new URLSearchParams({
@@ -152,45 +225,104 @@ const server = http.createServer(async (request, response) => {
         // Wikimedia can occasionally return HTTP 200 with an empty query.pages object.
         // Retry that transient empty response a maximum of two additional times.
         for (let attempt = 1; attempt <= 3; attempt += 1) {
-          const commonsResponse = await fetch(commonsUrl, {
-            headers: { 'User-Agent': 'SUDASEARCH/1.0 (https://sudasearch.onrender.com)' },
-            signal: AbortSignal.timeout(8_000),
-          })
-          if (!commonsResponse.ok) {
-            console.error('[images] Wikimedia response not OK:', { query: imageQuery.slice(0, 80), status: commonsResponse.status, attempt })
+          try {
+            const commonsResponse = await fetch(commonsUrl, {
+              headers: { 'User-Agent': 'SUDASEARCH/1.0 (https://sudasearch.onrender.com)' },
+              signal: AbortSignal.timeout(8_000),
+            })
+            if (!commonsResponse.ok) {
+              console.error('[images] Wikimedia response not OK:', {
+                query: imageQuery.slice(0, 80),
+                status: commonsResponse.status,
+                attempt,
+              })
+              break
+            }
+
+            const commonsData = await commonsResponse.json()
+            const pages = Object.values(commonsData.query?.pages || {})
+            console.info('[images] Wikimedia response parsed:', {
+              query: imageQuery.slice(0, 80),
+              status: commonsResponse.status,
+              pages: pages.length,
+              attempt,
+            })
+            const orderedPages = pages.sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+            wikimediaImages = orderedPages.map((page) => {
+              const info = page.imageinfo?.[0]
+              if (!info?.thumburl || !info?.descriptionurl) return null
+              const metadata = info.extmetadata || {}
+              return {
+                title: String(page.title || '').replace(/^File:/, ''),
+                thumbnail: info.thumburl,
+                imageUrl: info.url || info.thumburl,
+                pageUrl: info.descriptionurl,
+                license: cleanMetadata(metadata.LicenseShortName?.value || metadata.UsageTerms?.value),
+                artist: cleanMetadata(metadata.Artist?.value || metadata.Credit?.value),
+              }
+            }).filter(Boolean).slice(0, 12)
+
+            console.info('[images] usable Wikimedia images:', {
+              query: imageQuery.slice(0, 80),
+              count: wikimediaImages.length,
+              attempt,
+            })
+
+            if (pages.length > 0 || wikimediaImages.length > 0 || attempt === 3) break
+            console.warn('[images] Wikimedia returned no pages; retrying:', {
+              query: imageQuery.slice(0, 80),
+              nextAttempt: attempt + 1,
+            })
+            await new Promise((resolve) => setTimeout(resolve, 350))
+          } catch (error) {
+            console.warn('[images] Wikimedia request failed:', {
+              query: imageQuery.slice(0, 80),
+              attempt,
+              error: error instanceof Error ? error.name : 'UnknownError',
+            })
             break
           }
-
-          const commonsData = await commonsResponse.json()
-          const pages = Object.values(commonsData.query?.pages || {})
-          console.info('[images] Wikimedia response parsed:', { query: imageQuery.slice(0, 80), status: commonsResponse.status, pages: pages.length, attempt })
-          const orderedPages = pages.sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-          images = orderedPages.map((page) => {
-            const info = page.imageinfo?.[0]
-            if (!info?.thumburl || !info?.descriptionurl) return null
-            const metadata = info.extmetadata || {}
-            return {
-              title: String(page.title || '').replace(/^File:/, ''),
-              thumbnail: info.thumburl,
-              imageUrl: info.url || info.thumburl,
-              pageUrl: info.descriptionurl,
-              license: cleanMetadata(metadata.LicenseShortName?.value || metadata.UsageTerms?.value),
-              artist: cleanMetadata(metadata.Artist?.value || metadata.Credit?.value),
-            }
-          }).filter(Boolean).slice(0, 12)
-          console.info('[images] usable images:', { query: imageQuery.slice(0, 80), count: images.length, attempt })
-
-          if (pages.length > 0 || images.length > 0 || attempt === 3) break
-          console.warn('[images] Wikimedia returned no pages; retrying:', { query: imageQuery.slice(0, 80), nextAttempt: attempt + 1 })
-          await new Promise((resolve) => setTimeout(resolve, 350))
         }
+
+        const openverseImages = await openversePromise
+        // Openverse can index Wikimedia items too; skip its Wikimedia/Commons entries
+        // and deduplicate remaining items before combining the two independent sources.
+        const independentOpenverseImages = openverseImages.filter((item) =>
+          !/wikimedia|commons/i.test(item.provider || '')
+        )
+        const combined = [
+          ...wikimediaImages.slice(0, 6),
+          ...independentOpenverseImages.slice(0, 6),
+          ...wikimediaImages.slice(6),
+          ...independentOpenverseImages.slice(6),
+        ]
+        const seen = new Set()
+        images = combined.filter((item) => {
+          const imageKey = String(item.imageUrl || '').split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase()
+          const pageKey = String(item.pageUrl || '').split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase()
+          const titleKey = String(item.title || '').trim().toLowerCase() + '|' + String(item.artist || '').trim().toLowerCase()
+          const keys = [imageKey, pageKey, titleKey].filter((value) => value && value !== '|')
+          if (keys.some((key) => seen.has(key))) return false
+          keys.forEach((key) => seen.add(key))
+          return true
+        }).slice(0, 12)
+
+        console.info('[images] combined provider results:', {
+          query: imageQuery.slice(0, 80),
+          wikimedia: wikimediaImages.length,
+          openverse: independentOpenverseImages.length,
+          total: images.length,
+        })
         if (images.length) break
       }
 
       console.info('[images] request completed:', { query: query.slice(0, 80), totalImages: images.length })
       return sendJson(response, 200, { images, query }, origin)
     } catch (error) {
-      console.error('[images] request failed:', { query: query.slice(0, 80), error: error instanceof Error ? error.name : 'UnknownError' })
+      console.error('[images] request failed:', {
+        query: query.slice(0, 80),
+        error: error instanceof Error ? error.name : 'UnknownError',
+      })
       return sendJson(response, 502, { error: 'Image search is temporarily unavailable. Please try again.' }, origin)
     }
   }
