@@ -277,16 +277,8 @@ const server = http.createServer(async (request, response) => {
             if (attempt === 1) {
               const fallbackImages = await openversePromise
               if (fallbackImages.length > 0) {
-                const fallbackSeen = new Set()
-                images = fallbackImages.filter((item) => {
-                  const imageKey = String(item.imageUrl || '').split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase()
-                  const pageKey = String(item.pageUrl || '').split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase()
-                  const titleKey = String(item.title || '').trim().toLowerCase() + '|' + String(item.artist || '').trim().toLowerCase()
-                  const keys = [imageKey, pageKey, titleKey].filter((value) => value && value !== '|')
-                  if (keys.some((key) => fallbackSeen.has(key))) return false
-                  keys.forEach((key) => fallbackSeen.add(key))
-                  return true
-                }).slice(0, 12)
+                // Keep Openverse fallback results as returned; do not deduplicate by URL or metadata.
+                images = fallbackImages.slice(0, 12)
                 usedOpenverseFallback = true
                 console.info('[images] using fast Openverse fallback while Wikimedia is empty:', {
                   query: imageQuery.slice(0, 80),
